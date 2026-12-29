@@ -17,6 +17,98 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Keep this step before the third-party actions: it uses your personal token.
+      - name: Repository count card
+        env:
+          TOKEN: ${{ secrets.REPO_COUNT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request
+
+          token = os.environ.get("TOKEN")
+          if not token:
+              print("::warning::REPO_COUNT_TOKEN is not set, so the repo count card was skipped.")
+              sys.exit(0)
+
+          QUERY = """
+          query($after: String) {
+            viewer {
+              login
+              repositories(first: 100, after: $after,
+                  affiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER],
+                  ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
+                pageInfo { hasNextPage endCursor }
+                nodes { isPrivate owner { __typename login } }
+              }
+            }
+          }
+          """
+
+          # Only totals are printed or saved. Repo names are never requested.
+          c = dict(total=0, public=0, private=0, owned=0, collab=0, org=0)
+          after, incomplete = None, False
+          while True:
+              body = json.dumps({"query": QUERY, "variables": {"after": after}}).encode()
+              req = urllib.request.Request("https://api.github.com/graphql", data=body,
+                                           headers={"Authorization": "bearer " + token})
+              with urllib.request.urlopen(req, timeout=30) as res:
+                  reply = json.load(res)
+              viewer = (reply.get("data") or {}).get("viewer")
+              if not viewer or not viewer.get("repositories"):
+                  sys.exit("GitHub returned no repository data. Check the token and its scopes.")
+              incomplete = incomplete or bool(reply.get("errors"))
+              page = viewer["repositories"]
+              for repo in page["nodes"]:
+                  if repo is None:
+                      incomplete = True
+                      continue
+                  c["total"] += 1
+                  c["private" if repo["isPrivate"] else "public"] += 1
+                  if repo["owner"]["login"] == viewer["login"]:
+                      c["owned"] += 1
+                  elif repo["owner"]["__typename"] == "Organization":
+                      c["org"] += 1
+                  else:
+                      c["collab"] += 1
+              if not page["pageInfo"]["hasNextPage"]:
+                  break
+              after = page["pageInfo"]["endCursor"]
+
+          if incomplete:
+              print("::warning::GitHub withheld some repositories, so the count may be low.")
+
+          def text(x, y, value, size, fill, weight=400):
+              return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" '
+                      f'font-weight="{weight}" text-anchor="middle">{value}</text>')
+
+          parts = [
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 210" width="800" height="210" '
+              "font-family=\"'Segoe UI', Ubuntu, Helvetica, Arial, sans-serif\">",
+              '<rect width="800" height="210" rx="12" fill="#0d1117"/>',
+              text(130, 112, c["total"], 68, "#00f7ff", 800),
+              text(130, 145, "Total repositories", 16, "#c9d1d9"),
+              text(130, 169, "incl. forks and archived", 12, "#8b949e"),
+              '<rect x="260" y="28" width="1" height="154" fill="#30363d"/>',
+          ]
+          rows = [
+              (58, [("Public", c["public"]), ("Private", c["private"])]),
+              (148, [("Owned", c["owned"]), ("Collaborator", c["collab"]), ("Organization", c["org"])]),
+          ]
+          for y, items in rows:
+              width = 540 / len(items)
+              for i, (label, number) in enumerate(items):
+                  x = 260 + width * (i + 0.5)
+                  parts.append(text(x, y, number, 34, "#a78bfa", 700))
+                  parts.append(text(x, y + 24, label, 14, "#c9d1d9"))
+          parts.append('<rect x="290" y="104" width="480" height="1" fill="#30363d"/>')
+          parts.append("</svg>")
+
+          os.makedirs("profile", exist_ok=True)
+          with open("profile/repos.svg", "w") as f:
+              f.write("\n".join(parts))
+          print("Repo count card written:", c["total"], "repositories")
+          PY
+
       - name: Stats card
         uses: stats-organization/github-readme-stats-action@v2
         with:

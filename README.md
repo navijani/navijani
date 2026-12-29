@@ -75,6 +75,10 @@ class NavinduJanith extends Developer {
 ## 📊 GitHub Deep Dive
 
 <p align="center">
+  <img src="./profile/repos.svg" width="100%" alt="Repository count: public, private, owned, collaborator and organization" />
+</p>
+
+<p align="center">
   <img src="./profile/stats.svg" height="170" alt="GitHub stats" />
   <img src="./profile/top-langs.svg" height="170" alt="Top languages" />
 </p>
