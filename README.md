@@ -16,6 +16,10 @@
 
 <img src="./assets/divider.svg" width="100%" alt="" />
 
+<p align="center">
+  <img src="./profile/repos.svg" width="100%" alt="Repository count: public, private, owned, collaborator and organization" />
+</p>
+
 ## 🌌 About Me
 
 ```dart
@@ -73,10 +77,6 @@ class NavinduJanith extends Developer {
 <img src="./assets/divider.svg" width="100%" alt="" />
 
 ## 📊 GitHub Deep Dive
-
-<p align="center">
-  <img src="./profile/repos.svg" width="100%" alt="Repository count: public, private, owned, collaborator and organization" />
-</p>
 
 <p align="center">
   <img src="./profile/stats.svg" height="170" alt="GitHub stats" />
